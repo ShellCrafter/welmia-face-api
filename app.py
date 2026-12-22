@@ -1,14 +1,16 @@
+import io
 import torch
+import uvicorn
+from fastapi import FastAPI, Query
+from fastapi.responses import StreamingResponse, FileResponse
+from fastapi.staticfiles import StaticFiles
 from safetensors.torch import load_file
 from torchvision import utils as vutils
-from fastapi import FastAPI
-from fastapi.responses import StreamingResponse
 from huggingface_hub import hf_hub_download
-import io
-import uvicorn
 
 app = FastAPI()
 
+# ---------- model ----------
 class Generator(torch.nn.Module):
     def __init__(self, nz=100, ngf=64):
         super().__init__()
@@ -29,25 +31,40 @@ class Generator(torch.nn.Module):
     def forward(self, z):
         return self.net(z)
 
-# Download model on startup (cached after first run)
 model_path = hf_hub_download(
     repo_id="Welmia/welmia-face-1.0-3.6m-base",
-    filename="model.safetensors"
+    filename="model.safetensors",
 )
 netG = Generator().eval()
 netG.load_state_dict(load_file(model_path))
 
+# ---------- routes ----------
 @app.get("/generate")
-def generate_face():
+def generate_face(
+    count: int = Query(1, ge=1, le=50),
+    seed: int | None = Query(None),
+):
+    gen = torch.Generator().manual_seed(seed) if seed is not None else None
+    z = torch.randn(count, 100, 1, 1, generator=gen)
     with torch.no_grad():
-        z = torch.randn(1, 100, 1, 1)
         img = netG(z)
     buffer = io.BytesIO()
-    vutils.save_image(img, buffer, normalize=True, format='PNG')
+    vutils.save_image(
+        img,
+        buffer,
+        normalize=True,
+        format="PNG",
+        nrow=min(4, count),
+        padding=4,
+    )
     buffer.seek(0)
     return StreamingResponse(buffer, media_type="image/png")
 
 @app.get("/")
+def index():
+    return FileResponse("static/index.html")
+
+@app.get("/health")
 def health():
     return {"status": "ok"}
 
