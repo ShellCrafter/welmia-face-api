@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Welmia Face</title>
+<style>
+  body {
+    font-family: Inter, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: #fff;
+    color: #0b0d12;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 24px 16px 48px;
+  }
+  h1 { font-size: 26px; letter-spacing: -0.03em; margin: 0 0 6px; }
+  .sub { color: #6a7280; font-size: 14px; margin-bottom: 24px; }
+  .panel {
+    border: 1px solid #e8eaef;
+    border-radius: 14px;
+    padding: 18px;
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    align-items: end;
+    box-shadow: 0 1px 2px rgba(11,13,18,.04), 0 8px 24px -12px rgba(11,13,18,.12);
+  }
+  label { display: flex; flex-direction: column; font-size: 13px; font-weight: 600; color: #4a5160; gap: 5px; }
+  input, select {
+    padding: 9px 11px;
+    border: 1px solid #e8eaef;
+    border-radius: 10px;
+    font-size: 14px;
+    min-width: 110px;
+  }
+  input:focus, select:focus { outline: none; border-color: #4338ca; box-shadow: 0 0 0 3px #eef0ff; }
+  button {
+    padding: 11px 20px;
+    border-radius: 11px;
+    border: 1px solid #0b0d12;
+    background: #0b0d12;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform .12s, background .15s;
+  }
+  button:hover { transform: translateY(-1px); background: #1a1e27; }
+  button:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+  .hint { color: #8b93a3; font-size: 12.5px; margin-top: 8px; }
+  .result { margin-top: 20px; }
+  .result img {
+    width: 100%;
+    border: 1px solid #e8eaef;
+    border-radius: 14px;
+    background: #fafbfc;
+    padding: 6px;
+    display: block;
+  }
+  .empty {
+    margin-top: 20px;
+    padding: 48px 20px;
+    text-align: center;
+    border: 1px dashed #e8eaef;
+    border-radius: 14px;
+    background: #fafbfc;
+    color: #4a5160;
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+  <h1>Synthetic faces from noise.</h1>
+  <p class="sub">3.6M parameter DCGAN · CPU · 100% synthetic — nobody real is behind any of them.</p>
+
+  <div class="panel">
+    <label>Number of faces
+      <input id="count" type="number" min="1" max="50" value="8">
+    </label>
+    <label>Seed (blank = random)
+      <input id="seed" type="number" min="0" placeholder="random">
+    </label>
+    <button id="go">✨ Generate</button>
+  </div>
+  <div class="hint" id="hint">Ready.</div>
+
+  <div id="out" class="result"></div>
+
+<script>
+const out  = document.getElementById('out');
+const hint = document.getElementById('hint');
+const btn  = document.getElementById('go');
+
+out.innerHTML = '<div class="empty">No faces yet — hit Generate.</div>';
+
+btn.addEventListener('click', async () => {
+  const count = document.getElementById('count').value || 1;
+  const seedRaw = document.getElementById('seed').value;
+  const seed = seedRaw === '' ? null : seedRaw;
+
+  const params = new URLSearchParams({ count });
+  if (seed !== null) params.set('seed', seed);
+
+  btn.disabled = true;
+  hint.textContent = 'Generating…';
+
+  try {
+    const t0 = performance.now();
+    const res = await fetch('/generate?' + params);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const secs = ((performance.now() - t0) / 1000).toFixed(2);
+
+    out.innerHTML = '<img alt="Generated faces" src="' + url + '">';
+    hint.textContent = `${count} face(s) ready in ${secs}s` + (seed !== null ? ` · seed ${seed}` : ' · random seed');
+  } catch (e) {
+    hint.textContent = 'Error: ' + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
