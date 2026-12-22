@@ -1,3 +1,15 @@
+import os
+
+@app.get("/debug")
+def debug():
+    return {
+        "cwd": os.getcwd(),
+        "files": os.listdir("."),
+        "static_exists": os.path.exists("static"),
+        "static_files": os.listdir("static") if os.path.exists("static") else None,
+    }
+    
+    
 import io
 import torch
 import uvicorn
